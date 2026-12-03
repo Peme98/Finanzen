@@ -31,7 +31,7 @@ main.wrap{max-width:1220px!important;margin:0 auto!important;padding:20px!import
 </style>
 </head>
 <body>
-<header><div class="wrap header-row"><div><div class="account-title"><h1 id="accountName">Mein Tagesgeldkonto</h1><button class="edit-name" title="Kontonamen ändern" onclick="renameAccount()">✎</button></div><p>Ein echtes Konto, mehrere virtuelle Sparziele.</p></div><div class="header-actions"><button onclick="openStats()">▥ Statistiken</button><button onclick="openIo()">⇅ Ex-/Import</button><button id="undoButton" onclick="undo()">↶ Rückgängig</button><button id="redoButton" onclick="redo()" disabled="">↷ Wiederholen</button></div></div></header>
+<header><div class="wrap header-row"><div><div class="account-title"><h1 id="accountName">Mein Tagesgeldkonto</h1><button class="edit-name" title="Kontonamen ändern" onclick="renameAccount()">✎</button></div><p>Ein echtes Konto, mehrere virtuelle Sparziele.</p></div><div class="header-actions"><span id="cloudSaveStatus" style="align-self:center;font-size:12px;color:#6e6e73;padding:0 6px">Lade Konto…</span><button onclick="openStats()">▥ Statistiken</button><button onclick="openIo()">⇅ Ex-/Import</button><button id="undoButton" onclick="undo()">↶ Rückgängig</button><button id="redoButton" onclick="redo()" disabled="">↷ Wiederholen</button></div></div></header>
 <main class="wrap app">
 <section class="summary">
  <div class="card metric"><small>Gesamtstand</small><strong id="total">0,00&nbsp;€</strong></div>
@@ -58,6 +58,8 @@ main.wrap{max-width:1220px!important;margin:0 auto!important;padding:20px!import
 <dialog id="potDialog"><div class="modal"><div class="modal-head"><h2>Topf anlegen</h2><button class="close" onclick="potDialog.close()">×</button></div><form id="potForm" data-edit="da3de5a3-ec6a-47f1-b842-bf7fa682970d"><div><label>Name</label><input name="name" required="" placeholder="z. B. Auto"></div><div><label>Sparziel (optional)</label><input name="target" type="number" min="0" step="0.01" placeholder="5000"></div><div id="monthlyTargetEditor" class="monthly-target-box"><h3>Monatliche Soll-Kontostände</h3><div class="muted">Importiert das <code>targets</code>-Array aus der JSON-Datei deiner Finanzübersicht für diesen Topf.</div><div class="monthly-target-actions"><label class="button secondary">Sollstände importieren<input id="monthlyTargetFile" type="file" accept="application/json,.json" class="hidden"></label><button id="removeMonthlyTargets" type="button" class="danger">Sollstände entfernen</button></div><div id="monthlyTargetStatus" class="target-status">12 Monatswerte gespeichert. Aktuell: Dezember 0,00&nbsp;€.</div></div><button>Speichern</button></form></div></dialog>
 <dialog id="txDialog"><div class="modal"><div class="modal-head"><h2>Buchung hinzufügen</h2><button class="close" onclick="txDialog.close()">×</button></div><form id="txForm"><div class="row"><div><label>Art</label><select name="type"><option value="income">Einnahme</option><option value="expense">Ausgabe</option></select></div><div><label>Topf</label><select name="potId" class="pot-select" required=""></select></div></div><div class="row"><div><label>Betrag</label><input name="amount" type="number" min="0.01" step="0.01" required=""></div><div><label>Datum</label><input name="date" type="date" required=""></div></div><div><label>Beschreibung</label><input name="description" required="" placeholder="z. B. Rücklage Autoversicherung"></div><button>Speichern</button></form></div></dialog>
 <dialog id="recDialog"><div class="modal"><div class="modal-head"><h2>Monatliche Buchung</h2><button class="close" onclick="recDialog.close()">×</button></div><p class="notice">Beispiel: Start 15.01. und monatlich. Beim Öffnen am 20.03. werden Januar, Februar und März genau einmal gebucht.</p><form id="recForm"><div class="row"><div><label>Art</label><select name="type"><option value="income">Einnahme</option><option value="expense">Ausgabe</option></select></div><div><label>Topf</label><select name="potId" class="pot-select" required=""></select></div></div><div class="row"><div><label>Betrag</label><input name="amount" type="number" min="0.01" step="0.01" required=""></div><div><label>Monatlicher Buchungstag</label><input name="day" type="number" min="1" max="31" value="1" required=""></div></div><div><label>Startmonat</label><input name="startMonth" type="month" required=""></div><div><label>Beschreibung</label><input name="description" required="" placeholder="z. B. Monatliche Autorücklage"></div><button>Regel speichern</button></form></div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase.js"></script>
 <script>window.__EMBEDDED_STATE__={"accountName":"Mein Tagesgeldkonto","pots":[],"transactions":[],"recurrings":[]};</script>
 <script>
 const KEY='tagesgeld_toepfe_v1';
@@ -71,9 +73,53 @@ let future=[];
 let lastSaved=JSON.stringify(state);
 function initial(){return {accountName:'Mein Tagesgeldkonto',pots:[{id:uid(),name:'Auto',target:0},{id:uid(),name:'Allgemein',target:0},{id:uid(),name:'Jährliche Ausgaben',target:0}],transactions:[],recurrings:[]}}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY));return x&&Array.isArray(x.pots)&&Array.isArray(x.transactions)&&Array.isArray(x.recurrings)?x:initial()}catch{return initial()}}
-function save(){const current=JSON.stringify(state);if(current!==lastSaved){history.push(lastSaved);if(history.length>50)history.shift();future=[];lastSaved=current}localStorage.setItem(KEY,current);render()}
-function undo(){if(!history.length)return;future.push(JSON.stringify(state));state=JSON.parse(history.pop());lastSaved=JSON.stringify(state);localStorage.setItem(KEY,lastSaved);render()}
-function redo(){if(!future.length)return;history.push(JSON.stringify(state));state=JSON.parse(future.pop());lastSaved=JSON.stringify(state);localStorage.setItem(KEY,lastSaved);render()}
+let cloudUser=null,cloudRecordId=null,cloudReady=false,cloudSaveTimer=null,cloudSaveQueue=Promise.resolve();
+function reportSaveStatus(status,message){
+  const el=document.getElementById('cloudSaveStatus');
+  if(el)el.textContent=message||(status==='saved'?'In Supabase gespeichert':status==='saving'?'Speichere…':status==='unsaved'?'Änderungen…':status==='error'?'Speicherfehler':'Lade Konto…');
+  try{window.parent.postMessage({type:'FINANZEN_SAVE_STATUS',status},window.location.origin)}catch(e){}
+}
+async function writeCloudState(){
+  if(!cloudReady||!cloudUser||!window.supabaseClient)return false;
+  const snapshot=JSON.stringify(state);
+  reportSaveStatus('saving');
+  cloudSaveQueue=cloudSaveQueue.then(async()=>{
+    const payload={inhalt:snapshot,updated_at:new Date().toISOString()};
+    let result;
+    if(cloudRecordId){
+      result=await window.supabaseClient.from('website_daten').update(payload)
+        .eq('id',cloudRecordId).eq('user_id',cloudUser.id).select('id').single();
+    }else{
+      result=await window.supabaseClient.from('website_daten').insert({
+        user_id:cloudUser.id,seite:'Tagesgeld-Töpfe',titel:'daten',...payload
+      }).select('id').single();
+    }
+    if(result.error)throw result.error;
+    if(result.data&&result.data.id)cloudRecordId=result.data.id;
+    reportSaveStatus('saved');
+    return true;
+  }).catch(error=>{
+    console.error('Supabase-Speichern fehlgeschlagen:',error);
+    reportSaveStatus('error','Speicherfehler – Details in der Browser-Konsole');
+    return false;
+  });
+  return cloudSaveQueue;
+}
+function scheduleCloudSave(){
+  if(!cloudReady)return;
+  reportSaveStatus('unsaved');
+  if(cloudSaveTimer)clearTimeout(cloudSaveTimer);
+  cloudSaveTimer=setTimeout(()=>writeCloudState(),500);
+}
+function save(){
+  const current=JSON.stringify(state);
+  if(current!==lastSaved){history.push(lastSaved);if(history.length>50)history.shift();future=[];lastSaved=current}
+  try{localStorage.setItem(KEY,current)}catch(e){}
+  render();
+  scheduleCloudSave();
+}
+function undo(){if(!history.length)return;future.push(JSON.stringify(state));state=JSON.parse(history.pop());lastSaved=JSON.stringify(state);localStorage.setItem(KEY,lastSaved);render();scheduleCloudSave()}
+function redo(){if(!future.length)return;history.push(JSON.stringify(state));state=JSON.parse(future.pop());lastSaved=JSON.stringify(state);localStorage.setItem(KEY,lastSaved);render();scheduleCloudSave()}
 function openIo(){document.getElementById('ioDialog').showModal()}
 function renameAccount(){const name=prompt('Wie soll dieses Tagesgeldkonto heißen?',state.accountName||'Mein Tagesgeldkonto');if(name&&name.trim()){state.accountName=name.trim();save()}}
 function validDateForMonth(ym,day){const [y,m]=ym.split('-').map(Number);const last=new Date(y,m,0).getDate();return `${ym}-${String(Math.min(day,last)).padStart(2,'0')}`}
@@ -159,10 +205,48 @@ async function importData(e){
 importFile.onchange=importData;
 ioImportFile.onchange=importData;
 function resetAll(){if(confirm('Wirklich alle Töpfe, Buchungen und Regeln löschen?')){state=initial();save()}}
-processRecurring();
-localStorage.setItem(KEY,JSON.stringify(state));
-render();
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./supabase.js"></script>
-<script src="./auth.js"></script>
+async function initializeCloud(){
+  try{
+    if(!window.supabaseClient)throw new Error('Supabase-Client fehlt. Bitte supabase.js und den Pfad ./supabase.js prüfen.');
+    const {data:sessionData,error:sessionError}=await window.supabaseClient.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!sessionData.session){window.location.replace('./login.html');return;}
+    cloudUser=sessionData.session.user;
+    const {data:record,error:loadError}=await window.supabaseClient.from('website_daten')
+      .select('id,inhalt').eq('seite','Tagesgeld-Töpfe').eq('titel','daten').maybeSingle();
+    if(loadError)throw loadError;
+    if(record){
+      cloudRecordId=record.id;
+      const loaded=typeof record.inhalt==='string'?JSON.parse(record.inhalt):record.inhalt;
+      if(!loaded||typeof loaded!=='object'||!Array.isArray(loaded.pots)||!Array.isArray(loaded.transactions)||!Array.isArray(loaded.recurrings))
+        throw new Error('Die gespeicherten Tagesgeld-Daten haben ein ungültiges Format.');
+      state=loaded;
+    }else{
+      // Bei der ersten Cloud-Nutzung vorhandene lokale Daten übernehmen, falls vorhanden.
+      try{
+        const local=JSON.parse(localStorage.getItem(KEY));
+        if(local&&Array.isArray(local.pots)&&Array.isArray(local.transactions)&&Array.isArray(local.recurrings))state=local;
+      }catch(e){}
+    }
+    cloudReady=true;
+    const beforeRecurring=JSON.stringify(state);
+    processRecurring();
+    lastSaved=JSON.stringify(state);
+    try{localStorage.setItem(KEY,lastSaved)}catch(e){}
+    render();
+    if(record){
+      reportSaveStatus('saved');
+    }else{
+      await writeCloudState();
+    }
+    // Falls beim Öffnen fällige Monatsbuchungen ergänzt wurden, werden sie ebenfalls gesichert.
+    if(record && JSON.stringify(state)!==beforeRecurring)scheduleCloudSave();
+  }catch(error){
+    console.error('Supabase-Laden fehlgeschlagen:',error);
+    reportSaveStatus('error','Laden/Speichern fehlgeschlagen – Details in der Konsole');
+    render();
+  }
+}
+initializeCloud();
+</script>
 </body></html>
