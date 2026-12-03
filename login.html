@@ -1,0 +1,256 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login – Finanzen</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: white;
+        }
+
+        .login-box {
+            width: 100%;
+            max-width: 410px;
+            padding: 35px;
+            background: #1e293b;
+            border-radius: 18px;
+            box-shadow: 0 15px 50px #0005;
+        }
+
+        h1 {
+            text-align: center;
+            margin-top: 0;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #aab6c8;
+            margin-bottom: 30px;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            margin: 9px 0;
+            border: 1px solid #475569;
+            border-radius: 9px;
+            background: #0f172a;
+            color: white;
+            font-size: 16px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 15px;
+            border: none;
+            border-radius: 9px;
+            background: #2563eb;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .switch {
+            text-align: center;
+            margin-top: 22px;
+            color: #cbd5e1;
+        }
+
+        .switch a {
+            color: #60a5fa;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        #meldung {
+            margin-top: 18px;
+            text-align: center;
+            line-height: 1.5;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="login-box">
+
+    <h1>Meine Finanzen</h1>
+
+    <p class="subtitle" id="untertitel">
+        Melde dich an, um fortzufahren.
+    </p>
+
+    <form id="loginForm">
+
+        <input
+            type="email"
+            id="email"
+            placeholder="E-Mail-Adresse"
+            autocomplete="email"
+            required
+        >
+
+        <input
+            type="password"
+            id="password"
+            placeholder="Passwort (mind. 6 Zeichen)"
+            autocomplete="current-password"
+            minlength="6"
+            required
+        >
+
+        <button type="submit" id="submitButton">
+            Anmelden
+        </button>
+
+    </form>
+
+    <div class="switch">
+        <span id="switchText">Noch keinen Account?</span>
+        <a id="switchLink">Jetzt registrieren</a>
+    </div>
+
+    <p id="meldung" role="status" aria-live="polite"></p>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase.js"></script>
+
+<script>
+const client = window.supabaseClient;
+
+let registrierung = false;
+
+const form = document.getElementById("loginForm");
+const button = document.getElementById("submitButton");
+const meldung = document.getElementById("meldung");
+
+function zeigeMeldung(text, erfolg = false) {
+    meldung.textContent = text;
+    meldung.style.color = erfolg ? "#4ade80" : "#f87171";
+}
+
+document.getElementById("switchLink").addEventListener("click", () => {
+
+    registrierung = !registrierung;
+
+    button.textContent = registrierung
+        ? "Account erstellen"
+        : "Anmelden";
+
+    document.getElementById("untertitel").textContent =
+        registrierung
+        ? "Erstelle deinen persönlichen Account."
+        : "Melde dich an, um fortzufahren.";
+
+    document.getElementById("switchText").textContent =
+        registrierung
+        ? "Bereits einen Account?"
+        : "Noch keinen Account?";
+
+    document.getElementById("switchLink").textContent =
+        registrierung
+        ? "Jetzt anmelden"
+        : "Jetzt registrieren";
+
+    document.getElementById("password").autocomplete =
+        registrierung ? "new-password" : "current-password";
+
+    zeigeMeldung("");
+});
+
+form.addEventListener("submit", async (event) => {
+
+    event.preventDefault();
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    button.disabled = true;
+    button.textContent = "Bitte warten...";
+    zeigeMeldung("");
+
+    try {
+
+        if (registrierung) {
+
+            const { data, error } = await client.auth.signUp({
+                email,
+                password,
+                options: {
+                    emailRedirectTo:
+                        "https://peme98.github.io/Finanzen/"
+                }
+            });
+
+            if (error) throw error;
+
+            if (data.session) {
+                window.location.href = "./index.html";
+            } else {
+                zeigeMeldung(
+                    "Registrierung erfolgreich! Bitte bestätige deine E-Mail-Adresse über den zugesandten Link.",
+                    true
+                );
+            }
+
+        } else {
+
+            const { error } = await client.auth.signInWithPassword({
+                email,
+                password
+            });
+
+            if (error) throw error;
+
+            window.location.href = "./index.html";
+        }
+
+    } catch (error) {
+
+        zeigeMeldung(error.message);
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = registrierung
+            ? "Account erstellen"
+            : "Anmelden";
+    }
+
+});
+
+// Bereits angemeldete Nutzer direkt weiterleiten
+client.auth.getSession().then(({ data }) => {
+    if (data.session) {
+        window.location.href = "./index.html";
+    }
+});
+</script>
+
+</body>
+</html>
