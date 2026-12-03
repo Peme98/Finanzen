@@ -33,5 +33,7 @@ async function exportAnnualTargets(){const targets=annualTargets(),data={exportD
 async function exportData(){await deliverFile(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),stamp('json'))}
 async function exportFullHtml(){save();const clone=document.documentElement.cloneNode(true);clone.querySelector('#ioModal')?.classList.remove('show');const carrier=clone.querySelector('#embedded-state');carrier.textContent=JSON.stringify(state).replace(/</g,'\\u003c');const html='<!doctype html>\n'+clone.outerHTML;downloadFile(new Blob([html],{type:'text/html'}),stamp('html'));toast('✅ HTML exportiert')}
 function importData(ev){let f=ev.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{state=JSON.parse(r.result);save();render();toast('Importiert')}catch{toast('Ungültige Datei')}};r.readAsText(f)}function resetData(){if(confirm('Alle Änderungen zurücksetzen?')){state=structuredClone(seed);save();render()}}render();
-</script>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase.js"></script>
+<script src="./auth.js"></script>
 </body></html>
