@@ -8,4 +8,5 @@
   tools.forEach(t=>{const b=document.createElement('button');b.className='tab';b.dataset.id=t[0];b.textContent=t[1];b.onclick=()=>select(t);tabs.appendChild(b)});
   document.getElementById('openBtn').onclick=()=>active&&window.open(active[2],'_blank','noopener');
   select(tools.find(t=>t[0]===location.hash.slice(1))||tools[0]);
-</script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script></body></html>
