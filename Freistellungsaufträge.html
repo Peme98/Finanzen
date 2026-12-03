@@ -68,5 +68,7 @@ function exportJson(){downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:
 function exportHtml(){const clone=document.documentElement.cloneNode(true);clone.querySelector('#exportModal')?.classList.remove('show');const state=clone.querySelector('#embedded-state');state.textContent='window.__EXPORTED_DATA__='+JSON.stringify(data).replace(/</g,'\u003c')+';';const html='<!doctype html>\n'+clone.outerHTML;downloadBlob(new Blob([html],{type:'text/html;charset=utf-8'}),`Freistellungsaufträge_${exportDate()}.html`);closeExport()}
 function importData(e){const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.people||![1,2].includes(x.people.length))throw 0;data=x;save();render()}catch{alert('Die Datei ist kein gültiger Export dieser Übersicht.')}e.target.value=''};r.readAsText(file)}
 render();
-</script>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase.js"></script>
+<script src="./auth.js"></script>
 </body></html>
