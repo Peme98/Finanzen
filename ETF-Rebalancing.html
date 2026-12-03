@@ -51,4 +51,6 @@ if(deposit+0.005>=minDeposit){buys=d.map(x=>finalTotal*x.target/100-x.value)}els
 const newVals=d.map((x,i)=>x.value+buys[i]);const exact=deposit+0.005>=minDeposit;render(d,newVals,`Anlagebetrag: <strong>${fmt.format(deposit)}</strong>. Minimaler Zukauf für eine exakte Zielverteilung: <strong>${fmt.format(minDeposit)}</strong>. ${exact?'<span class="ok">Die Zielaufteilung wird exakt erreicht.</span>':'Der Betrag reicht nicht für eine exakte Verteilung; angezeigt wird eine bestmögliche Annäherung ohne Verkäufe.'}`)}
 document.getElementById('add').onclick=()=>addRow();document.getElementById('calc').onclick=calculate;document.querySelectorAll('[name=mode]').forEach(r=>r.onchange=()=>document.getElementById('depositBox').classList.toggle('hidden',r.value!=='buyOnly'||!r.checked));
 addRow('ETF 1',0,50);addRow('ETF 2',0,30);addRow('ETF 3',0,20);
-</script></body></html>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase.js"></script>
+<script src="./auth.js"></script></body></html>
