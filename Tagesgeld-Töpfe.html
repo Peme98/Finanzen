@@ -196,6 +196,7 @@ async function importData(e){
   history=[];future=[];lastSaved=JSON.stringify(state);
   localStorage.setItem(KEY,lastSaved);
   render();
+  scheduleCloudSave();
   if(typeof ioDialog!=='undefined'&&ioDialog.open)ioDialog.close();
   alert('Sicherung erfolgreich importiert.');
  }catch(err){
